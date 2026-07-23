@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Smart Campus Navigation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
+
+<style>
+:root{
+  --navy:#071a2f;--navy-2:#0d2b4f;--blue:#2563eb;--blue-2:#3b82f6;
+  --cyan:#06b6d4;--green:#16a34a;--amber:#f59e0b;--red:#ef4444;
+  --surface:#ffffff;--surface-soft:#f7f9fc;--text:#102033;--muted:#64748b;
+  --line:rgba(15,35,60,.12);--shadow:0 18px 45px rgba(4,22,42,.16);
+  --shadow-soft:0 8px 24px rgba(4,22,42,.12);--radius:18px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:#eaf0f7}
+button,input,select{font:inherit}
+button{cursor:pointer}
+
+/* Entry screens */
+#collegePage,#loginPage{height:100vh;min-height:620px;display:flex;align-items:center;justify-content:center;padding:24px;position:relative;overflow:hidden;color:#fff;background:
+radial-gradient(circle at 15% 20%,rgba(6,182,212,.22),transparent 30%),
+radial-gradient(circle at 85% 15%,rgba(59,130,246,.25),transparent 32%),
+linear-gradient(145deg,#061628 0%,#0b2a4a 48%,#124d83 100%)}
+#collegePage::before,#loginPage::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:36px 36px;mask-image:linear-gradient(to bottom,black,transparent 90%)}
+#loginPage{display:none}
+.entry-card,.login-box{width:min(430px,100%);position:relative;z-index:1;background:rgba(255,255,255,.96);color:var(--text);padding:34px;border:1px solid rgba(255,255,255,.55);border-radius:26px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.32);backdrop-filter:blur(18px)}
+.entry-badge{width:64px;height:64px;margin:0 auto 16px;display:grid;place-items:center;border-radius:18px;background:linear-gradient(135deg,var(--blue),var(--cyan));font-size:30px;box-shadow:0 14px 30px rgba(37,99,235,.28)}
+.entry-card h2,.login-box h2{margin:0 0 8px;font-size:clamp(25px,4vw,32px);letter-spacing:-.03em}
+.entry-card p,.login-box p{margin:0 0 24px;color:var(--muted);line-height:1.6}
+.entry-card select{width:100%;padding:14px 15px;margin-top:4px;border:1px solid #d8e0ea;border-radius:13px;background:#fff;color:var(--text);outline:none;transition:.2s}
+.entry-card select:focus{border-color:var(--blue);box-shadow:0 0 0 4px rgba(37,99,235,.12)}
+.primary-entry,.login-box button{width:100%;margin-top:14px;padding:13px 16px;border:0;border-radius:13px;font-weight:700;background:linear-gradient(135deg,var(--blue),#1d4ed8);color:#fff;box-shadow:0 9px 20px rgba(37,99,235,.25);transition:transform .18s,box-shadow .18s,filter .18s}
+.primary-entry:hover,.login-box button:hover{transform:translateY(-2px);box-shadow:0 14px 26px rgba(37,99,235,.3);filter:brightness(1.04)}
+.login-box button{margin:7px 0;text-align:left;padding:14px 16px;background:#f7f9fc;color:var(--text);border:1px solid #e3e9f1;box-shadow:none}
+.login-box button:hover{background:#edf4ff;border-color:#bfd5ff;box-shadow:0 10px 22px rgba(15,35,60,.1)}
+
+/* Main application */
+#app{display:none;height:100%;position:relative;overflow:hidden;background:#dbe5ef}
+header{position:absolute;z-index:1100;top:16px;left:16px;right:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;border:1px solid rgba(255,255,255,.82);border-radius:18px;background:rgba(7,26,47,.93);color:#fff;box-shadow:0 14px 34px rgba(2,14,28,.25);backdrop-filter:blur(16px)}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 10px 2px 2px;margin-right:3px;border-right:1px solid rgba(255,255,255,.15)}
+.brand-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(135deg,var(--blue-2),var(--cyan));font-size:20px;box-shadow:0 8px 20px rgba(6,182,212,.22)}
+.brand-copy{line-height:1.1}.brand-copy strong{display:block;font-size:14px}.brand-copy span{font-size:10px;color:#b9c8d9;letter-spacing:.08em;text-transform:uppercase}
+header input,header select{height:40px;padding:0 12px;border:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.10);color:#fff;outline:none;min-width:120px;transition:.2s}
+header input::placeholder{color:#b7c5d4}
+header input:focus,header select:focus{background:rgba(255,255,255,.16);border-color:rgba(96,165,250,.75);box-shadow:0 0 0 3px rgba(59,130,246,.18)}
+header button{height:40px;padding:0 12px;border:1px solid rgba(255,255,255,.13);border-radius:10px;background:rgba(255,255,255,.10);color:#fff;font-weight:650;white-space:nowrap;transition:background .18s,transform .18s,border-color .18s}
+header button:hover{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.25);transform:translateY(-1px)}
+#searchInput{min-width:180px;flex:1 1 180px}
+#fromInput,#toInput{width:130px}
+.chat-box{display:flex;gap:6px;position:static;background:transparent;padding:0;border-radius:0;box-shadow:none}
+.chat-box input{width:190px}
+#helpBtn{background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.4);color:#ffda80}
+#directionsBtn{background:linear-gradient(135deg,#2563eb,#1d4ed8);border-color:#4f86ee}
+#helpDropdown{display:none;position:absolute;right:0;top:48px;z-index:9999;padding:10px;min-width:250px;color:var(--text);background:#fff;border:1px solid #dfe6ef;border-radius:12px;box-shadow:var(--shadow)}
+#map{height:100vh;width:100%;background:#dbe5ef}
+
+/* Floating controls */
+.float,#modes button{position:absolute;right:20px;z-index:1000;width:48px;height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.94);color:var(--navy);font-size:20px;box-shadow:var(--shadow-soft);backdrop-filter:blur(12px);transition:.18s}
+.float:hover,#modes button:hover{transform:translateY(-2px) scale(1.03);background:#fff;box-shadow:0 14px 28px rgba(4,22,42,.18)}
+#recenter{top:116px}#satellite{top:172px}
+#modes{position:absolute;right:20px;top:228px;z-index:1000;display:flex;flex-direction:column;gap:8px}
+#modes button{position:static}
+#modes button.active-mode{color:#fff;background:linear-gradient(135deg,var(--blue),var(--cyan));border-color:transparent}
+#info{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);z-index:1000;min-width:260px;padding:12px 18px;text-align:center;color:#fff;background:rgba(7,26,47,.92);border:1px solid rgba(255,255,255,.15);border-radius:999px;box-shadow:0 14px 34px rgba(2,14,28,.24);backdrop-filter:blur(14px);font-weight:650}
+#turnBox{position:absolute;top:104px;left:50%;transform:translateX(-50%);z-index:1200;display:none;max-width:min(640px,calc(100vw - 170px));padding:12px 18px;text-align:center;color:#fff;background:rgba(7,26,47,.94);border:1px solid rgba(255,255,255,.15);border-radius:14px;box-shadow:var(--shadow);backdrop-filter:blur(14px);font-size:14px;font-weight:600}
+#nearestBox{display:none;position:absolute;bottom:78px;right:20px;z-index:1050;width:min(290px,calc(100vw - 40px));max-height:320px;overflow:auto;padding:12px;background:rgba(255,255,255,.96);border:1px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:var(--shadow);backdrop-filter:blur(14px)}
+#nearestBox>div{padding:11px 12px!important;margin:5px 0!important;border-radius:11px!important;border:1px solid #e7ecf2;background:#f8fafc;transition:.18s}
+#nearestBox>div:hover{background:#edf4ff;transform:translateX(2px)}
+.listening{background:#16a34a!important;box-shadow:0 0 0 4px rgba(34,197,94,.18),0 8px 20px rgba(22,163,74,.25)!important}
+.user-arrow{font-size:24px;color:#2563eb;transform-origin:center;transition:transform .2s linear;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}
+
+/* Leaflet polish */
+.leaflet-control-zoom{border:0!important;box-shadow:var(--shadow-soft)!important}
+.leaflet-control-zoom a{border:0!important;color:var(--navy)!important}
+.leaflet-popup-content-wrapper{border-radius:15px;box-shadow:var(--shadow)}
+.leaflet-popup-content{margin:15px 17px;line-height:1.55}
+.leaflet-control-attribution{background:rgba(255,255,255,.78)!important;backdrop-filter:blur(7px);border-radius:8px 0 0 0}
+
+@media(max-width:1100px){
+ header{right:76px}.brand-copy{display:none}.brand{padding-right:5px}
+ .chat-box{order:5;flex:1 1 100%}.chat-box input{flex:1;width:auto}
+ #recenter{top:166px}#satellite{top:222px}#modes{top:278px}
+ #turnBox{top:156px}
+}
+@media(max-width:720px){
+ #collegePage,#loginPage{padding:16px}.entry-card,.login-box{padding:26px 20px;border-radius:22px}
+ header{top:8px;left:8px;right:64px;max-height:154px;overflow:auto;padding:9px;border-radius:14px;gap:6px}
+ .brand{display:none}header input,header button{height:38px;font-size:13px;padding:0 10px}
+ #searchInput{min-width:130px}.chat-box{order:6}.chat-box input{min-width:120px}
+ #fromInput,#toInput{width:calc(50% - 34px);min-width:100px}
+ .float,#modes button{right:9px;width:44px;height:44px;border-radius:13px}
+ #recenter{top:8px}#satellite{top:58px}#modes{right:9px;top:108px;gap:6px}
+ #turnBox{top:170px;max-width:calc(100vw - 28px);width:max-content}
+ #info{bottom:12px;min-width:0;width:calc(100vw - 24px);padding:10px 12px;font-size:13px}
+ #nearestBox{right:10px;bottom:66px;width:calc(100vw - 20px)}
+}
+
+
+/* Real WebGL 3D campus experience */
+#mapViewport{position:absolute;inset:0;overflow:hidden;background:#dbe5ef}
+#map{position:absolute;inset:0;height:100%;width:100%}
+#real3dMap{display:none;position:absolute;inset:0;z-index:700;background:#071a2f}
+#mapViewport.mode-3d #map{visibility:hidden}
+#mapViewport.mode-3d #real3dMap{display:block}
+#threeD{top:228px}
+#modes{top:284px}
+#threeDPanel{display:none;position:absolute;right:78px;top:228px;z-index:1080;width:250px;padding:14px;border:1px solid rgba(255,255,255,.22);border-radius:18px;background:rgba(7,26,47,.94);color:#fff;box-shadow:var(--shadow);backdrop-filter:blur(18px)}
+#threeDPanel.show{display:block;animation:panelIn .28s ease}
+@keyframes panelIn{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:none}}
+#threeDPanel strong{display:block;margin-bottom:4px;font-size:14px}#threeDPanel small{display:block;color:#b9c8d9;line-height:1.45;margin-bottom:11px}
+#threeDPanel label{display:flex;justify-content:space-between;align-items:center;margin:9px 0 5px;font-size:11px;color:#d9e7f5}
+#threeDPanel input[type=range]{width:100%;accent-color:#38bdf8}
+#threeDPanel button{width:100%;height:37px;margin-top:9px;border:1px solid rgba(255,255,255,.15);border-radius:10px;background:rgba(255,255,255,.1);color:#fff;font-weight:700}
+#threeDPanel button:hover{background:rgba(255,255,255,.18)}
+#threeDPanel .view-row{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+#threeDPanel .view-row button{margin-top:0;font-size:12px}
+#threeDPanel .view-row button.active{background:linear-gradient(135deg,#2563eb,#06b6d4);border-color:transparent}
+#threeDBadge{display:none;position:absolute;left:20px;bottom:78px;z-index:1080;padding:8px 11px;border:1px solid rgba(255,255,255,.55);border-radius:999px;background:rgba(7,26,47,.9);color:#fff;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;box-shadow:var(--shadow-soft);backdrop-filter:blur(10px)}
+#mapViewport.mode-3d #threeDBadge{display:block}
+#threeD.active-3d{color:#fff;background:linear-gradient(135deg,#7c3aed,#2563eb);border-color:transparent}
+.maplibregl-ctrl-group{border-radius:12px!important;overflow:hidden;box-shadow:var(--shadow-soft)!important}
+.maplibregl-popup-content{border-radius:14px!important;padding:14px 16px!important;box-shadow:var(--shadow)!important;color:#102033}
+.maplibregl-popup-close-button{font-size:20px;padding:3px 7px}
+.maplibregl-marker.campus-3d-label{pointer-events:auto}
+.campus-3d-label-inner{transform:translateY(-12px);padding:5px 8px;border:1px solid rgba(255,255,255,.38);border-radius:8px;background:rgba(7,26,47,.88);color:white;font-size:10px;font-weight:750;white-space:nowrap;box-shadow:0 5px 14px rgba(0,0,0,.28);backdrop-filter:blur(8px)}
+#real3dStatus{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:705;padding:12px 16px;border-radius:12px;background:rgba(7,26,47,.9);color:#fff;font-size:13px;box-shadow:var(--shadow);pointer-events:none}
+@media(max-width:1100px){#threeD{top:278px}#modes{top:334px}#threeDPanel{top:278px}}
+@media(max-width:720px){#threeD{top:108px}#modes{top:158px}#threeDPanel{right:61px;top:108px;width:min(235px,calc(100vw - 78px))}#threeDBadge{left:10px;bottom:66px}}
+
+
+/* ===== PROFESSIONAL APP UI REFINEMENT ===== */
+:root{
+  --app-glass:rgba(7,26,47,.88);
+  --app-glass-light:rgba(255,255,255,.94);
+  --app-ring:0 0 0 1px rgba(255,255,255,.13),0 18px 50px rgba(2,14,28,.22);
+}
+body{letter-spacing:-.005em}
+header{
+  background:linear-gradient(135deg,rgba(5,20,38,.96),rgba(10,42,75,.92));
+  border-color:rgba(255,255,255,.16);
+  box-shadow:var(--app-ring);
+}
+.brand-mark{position:relative;overflow:hidden}
+.brand-mark::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.38),transparent 65%);transform:translateX(-70%);animation:brandSweep 5s ease-in-out infinite}
+@keyframes brandSweep{0%,62%{transform:translateX(-70%)}82%,100%{transform:translateX(70%)}}
+header input,header select,header button{border-color:rgba(255,255,255,.17);background:rgba(255,255,255,.09)}
+header input:hover,header select:hover,header button:hover{background:rgba(255,255,255,.15)}
+#directionsBtn{box-shadow:0 8px 20px rgba(37,99,235,.27)}
+.float,#modes button{
+  border-color:rgba(255,255,255,.96);
+  background:rgba(255,255,255,.91);
+  box-shadow:0 10px 30px rgba(3,20,38,.15),inset 0 1px rgba(255,255,255,.85);
+}
+.float:active,#modes button:active{transform:translateY(0) scale(.97)}
+#threeDPanel{
+  background:linear-gradient(150deg,rgba(5,20,38,.97),rgba(12,46,80,.94));
+  border-color:rgba(125,211,252,.22);
+  box-shadow:0 24px 65px rgba(2,12,24,.36),inset 0 1px rgba(255,255,255,.08);
+}
+#threeDPanel strong{font-size:15px;letter-spacing:-.01em}
+#threeDPanel input[type=range]{height:5px}
+#threeDPanel button{transition:.18s ease;box-shadow:inset 0 1px rgba(255,255,255,.06)}
+#threeDPanel button:active{transform:scale(.98)}
+#info{box-shadow:0 14px 40px rgba(2,14,28,.26),inset 0 1px rgba(255,255,255,.08)}
+#nearestBox{border-color:rgba(255,255,255,.98);box-shadow:0 22px 60px rgba(3,20,38,.2)}
+#nearestBox>b{display:block;padding:4px 5px 9px;font-size:13px;letter-spacing:.02em;text-transform:uppercase;color:#64748b}
+.leaflet-popup-content-wrapper,.maplibregl-popup-content{border:1px solid rgba(15,35,60,.08)}
+
+/* Campus boundary and elevated labels */
+.campus-3d-label{filter:drop-shadow(0 7px 9px rgba(0,0,0,.26))}
+.campus-3d-label-inner{
+  position:relative;transform:translateY(-8px);padding:6px 9px 6px 9px;
+  border:1px solid rgba(255,255,255,.52);border-radius:9px;
+  background:linear-gradient(145deg,rgba(5,20,38,.94),rgba(14,54,93,.91));
+  font-size:10px;font-weight:800;letter-spacing:.01em;
+  box-shadow:0 8px 22px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.09);
+}
+.campus-3d-label-inner::after{
+  content:"";position:absolute;left:50%;top:100%;width:1px;height:14px;
+  background:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,0));
+}
+#campusNameBadge{display:none;position:absolute;left:20px;top:102px;z-index:1080;max-width:min(370px,calc(100vw - 110px));padding:10px 14px;border:1px solid rgba(255,255,255,.45);border-radius:13px;background:rgba(5,20,38,.86);color:#fff;box-shadow:0 12px 34px rgba(2,14,28,.24);backdrop-filter:blur(14px)}
+#campusNameBadge strong{display:block;font-size:13px}#campusNameBadge span{font-size:10px;color:#b9d4ec;text-transform:uppercase;letter-spacing:.08em}
+#mapViewport.mode-3d #campusNameBadge{display:block}
+@media(max-width:720px){#campusNameBadge{left:8px;top:168px;max-width:calc(100vw - 78px);padding:8px 10px}}
+
+</style>
+</head>
+
+<body>
+<div id="nearestBox">
+</div>
+
+<div id="collegePage">
+  <div class="entry-card">
+    <div class="entry-badge">🧭</div>
+    <h2>Smart Campus Navigation</h2>
+    <p>Select your institution to open an accurate, guided campus map.</p>
+
+    <select id="collegeSelect" aria-label="Select college">
+  <option value="">Select College</option>
+  <option value="gec">Gudlavalleru Engineering College</option>
+  <option value="JNTUK">JNTUK College of Engineering</option>
+  <option value="VITAP">VIT-AP University</option>
+  <option value="SRM">SRM University</option>
+  <option value="KL">KL University</option>
+  <option value="VIGNAN">Vignan University</option>
+  <option value="NRI">NRI College of Engineering</option>
+  <option value="VR">VR Siddhartha Engineering College</option>
+</select>
+
+    <button class="primary-entry" onclick="selectCollege()">Continue to Campus Map →</button>
+  </div>
+</div>
+
+
+<div id="loginPage">
+  <div class="login-box">
+    <div class="entry-badge">🎓</div>
+    <h2>Choose Your Role</h2>
+    <p>Personalize your campus navigation experience.</p>
+    <button onclick="enterApp('Student')">🎓 Student</button>
+    <button onclick="enterApp('Faculty')">👨‍🏫 Faculty</button>
+    <button onclick="enterApp('Visitor')">🧑 Visitor</button>
+    <button onclick="enterApp('Others')">👥 Others</button>
+  </div>
+</div>
+
+<div id="app">
+<header>
+  <div class="brand"><div class="brand-mark">🧭</div><div class="brand-copy"><strong>CampusNav</strong><span>Smart guidance</span></div></div>
+  <input id="searchInput" placeholder="Search place">
+<button onclick="searchPlace()">🔍Search</button>
+<div class="chat-box">
+  <input id="chatInput" placeholder="Ask campus assistant..." />
+  <button onclick="askCampusAI()">Ask</button>
+</div>
+
+<button onclick="getMyLocation(); speak('Showing your current location')">
+  📍my location
+</button>
+<button onclick="goCategory('hostel'); speak('Finding nearest hostel')">🏠 near me</button>
+<button onclick="goCategory('food'); speak('Finding nearest canteen')">🍽 canteen</button>
+<button onclick="goCategory('sports'); speak('Finding nearest ground')">🏏 ground</button>
+  <input id="fromInput" placeholder="From">
+  <input id="toInput" placeholder="To">
+<button onclick="goFromTo(); speak('Showing route')">GO</button>
+<button onclick="toggleMute()" id="muteBtn">🔊</button>
+<div style="position:relative">
+  <button onclick="toggleHelp()" id="helpBtn">😊 Help</button>
+<button id="directionsBtn" onclick="startDirections()">🧭 Directions</button>
+
+
+<select id="helpDropdown" onchange="selectFromHelp(this.value)">
+</select>
+</div>
+
+
+</header>
+
+<div id="mapViewport">
+  <div id="map"></div>
+  <div id="real3dMap"><div id="real3dStatus">Preparing real 3D campus…</div></div>
+  <div id="threeDBadge">◆ 3D Campus Mode</div>
+  <div id="campusNameBadge"><strong id="campusNameText">Campus</strong><span>Smart 3D digital twin</span></div>
+</div>
+
+<button id="recenter" class="float" onclick="recenter()">🎯</button>
+<button id="satellite" class="float" onclick="toggleSatellite()" title="Satellite view">🛰</button>
+<button id="threeD" class="float" onclick="toggle3DMode()" title="3D campus view">🏙️</button>
+<div id="threeDPanel">
+  <strong>3D Campus Controls</strong>
+  <small>GPU-rendered buildings with real pitch, bearing and satellite perspective.</small>
+  <label><span>Camera tilt</span><span id="tiltValue">62°</span></label>
+  <input id="tiltRange" type="range" min="0" max="75" value="62" oninput="set3DTilt(this.value)">
+  <label><span>Scene rotation</span><span id="bearingValue">-24°</span></label>
+  <input id="bearingRange" type="range" min="-180" max="180" value="-24" oninput="set3DBearing(this.value)">
+  <div class="view-row"><button id="street3DBtn" onclick="set3DBaseStyle('street')">🗺 Street</button><button id="satellite3DBtn" class="active" onclick="set3DBaseStyle('satellite')">🛰 Satellite</button></div>
+  <button id="cinematicBtn" onclick="toggleCinematic3D()">▶ Start cinematic flyover</button>
+</div>
+
+<div id="modes">
+<button onclick="setMode('walk')">🚶</button>
+  <button onclick="setMode('bike')">🚴</button>
+  <button onclick="setMode('car')">🚗</button>
+</div>
+
+
+<div id="info">Distance: -- | Time: --</div>
+<div id="turnBox">
+  🧭 Navigation started
+</div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="colleges.js"></script>
+<script>
+const collegeBoundaries = {
+
+  gec: [
+    [16.3565,81.0398],
+    [16.3565,81.0449],
+    [16.3493,81.0451],
+    [16.3492,81.0399]
+  ],
+
+  KL: [
+    [16.4419,80.6205],
+    [16.4422,80.6358],
+    [16.4332,80.6361],
+    [16.4331,80.6207]
+  ],
+
+  SRM: [
+    [16.4652,80.5081],
+    [16.4654,80.5202],
+    [16.4568,80.5203],
+    [16.4566,80.5083]
+  ],
+
+  VIGNAN: [
+    [16.5292,80.6524],
+    [16.5295,80.6646],
+    [16.5201,80.6648],
+    [16.5199,80.6526]
+  ],
+
+  NRI: [
+    [16.4857,80.5792],
+    [16.4859,80.5873],
+    [16.4795,80.5875],
+    [16.4793,80.5794]
+  ],
+
+  VR: [
+    [16.5079,80.6484],
+    [16.5081,80.6551],
+    [16.5028,80.6553],
+    [16.5026,80.6486]
+  ],
+
+  JNTUK: [
+    [16.9796,82.2381],
+    [16.9799,82.2528],
+    [16.9671,82.2531],
+    [16.9668,82.2384]
+  ],
+
+  VITAP: [
+    [16.4975,80.4979],
+    [16.4978,80.5092],
+    [16.4864,80.5095],
+    [16.4861,80.4982]
+  ]
+
+};
+
+</script>
+
+<script>
+let map, normalLayer, satelliteLayer;
+let selectedCollege = null;
+let selectedCollegeId = null;
+
+let userMarker = null;
+let userCircle = null;
+let destCircle = null;
+let routeLine = null;
+let arrowMarker = null;
+
+let travelMode = "walk";
+let isSatellite = false;
+
+let routeSteps = [];
+let stepIndex = 0;
+let currentStepLine = null;
+
+let userLatLng = null;
+let watchId = null;
+
+let lastRouteStart = null;
+let lastRouteEnd = null;
+
+let allRoutes = [];
+let shortestRoute = null;
+let currentHeading = 0;
+
+let collegeBoundaryLayer = null;
+let navigationMode = false;
+let headingAngle = 0;
+let is3DMode = false;
+let cinematic3D = false;
+let cinematicFrame = null;
+let building3DNodes = [];
+
+
+
+
+function showNearestList(list){
+
+  const box = document.getElementById("nearestBox");
+  box.innerHTML = "<b>Nearest Places</b><br>";
+
+  list.forEach((l,i)=>{
+    const btn = document.createElement("div");
+    btn.style.cursor="pointer";
+    btn.style.marginTop="6px";
+    btn.style.padding="6px";
+    btn.style.borderRadius="6px";
+    btn.style.background="#f1f5f9";
+
+    btn.innerHTML =
+      (i+1)+". "+l.name+
+      "<br><small>"+Math.round(l.dist)+" meters</small>";
+
+    btn.onclick = ()=>{
+      speak("Navigating to " + l.name);
+      showDest(l);
+    };
+
+    box.appendChild(btn);
+  });
+
+  box.style.display="block";
+}
+
+
+function selectFromHelp(placeName) {
+  if (!placeName) return;
+
+  // fill main search box
+  document.getElementById("searchInput").value = placeName;
+
+  // close dropdown
+  document.getElementById("helpDropdown").style.display = "none";
+
+  speak(placeName + " selected. Click search to navigate");
+}
+
+function selectCollege(){
+  const id = document.getElementById("collegeSelect").value;
+  if(!id) return alert("Select a college");
+
+  selectedCollegeId = id;
+  selectedCollege = COLLEGES[id];
+
+  if(!selectedCollege) return alert("College not found");
+
+  loadCampusLocations();
+
+  speak(selectedCollege.name + " selected");
+
+  document.getElementById("collegePage").style.display="none";
+  document.getElementById("loginPage").style.display="flex";
+}
+function loadCampusLocations() {
+
+  // Gudlavalleru → keep index.html data
+  if (selectedCollege.name.includes("Gudlavalleru")) {
+    normalizeCategories(); // ✅ ADD THIS
+    return;
+  }
+
+  const mapKeys = {
+    "JNTUK": "JNTUK College of Engineering",
+    "VITAP": "VIT AP University",
+    "SRM": "SRM University Amaravathi",
+    "KL": "KL University",
+    "VIGNAN": "Vignan University",
+    "NRI": "NRI College of Engineering Vijayawada",
+    "VR": "VR Siddhartha Engineering College"
+  };
+
+  const dataKey = mapKeys[selectedCollegeId];
+
+  if (collegeData[dataKey]) {
+    window.campusLocations = collegeData[dataKey];
+    normalizeCategories(); // ✅ ADD THIS
+  } else {
+    window.campusLocations = [];
+  }
+}
+function normalizeCategories() {
+  campusLocations.forEach(l => {
+
+    // 🛡️ safety: if category missing, infer from name
+    let c = (l.category || l.name || "").toLowerCase();
+
+    if (
+      c.includes("canteen") ||
+      c.includes("food")
+    ) {
+      l.category = "food";
+    }
+    else if (
+      c.includes("hostel")
+    ) {
+      l.category = "hostel";
+    }
+    else if (
+      c.includes("ground") ||
+      c.includes("court") ||
+      c.includes("sports") ||
+      c.includes("play")
+    ) {
+      l.category = "sports";
+    }
+    else if (
+      c.includes("library") ||
+      c.includes("block") ||
+      c.includes("department") ||
+      c.includes("office") ||
+      c.includes("cell")
+    ) {
+      l.category = "academic";
+    }
+    else {
+      // fallback (won’t break near me)
+      l.category = "other";
+    }
+  });
+}
+function checkTurnAdvance(userLatLng) {
+  if (!routeSteps.length || stepIndex >= routeSteps.length) return;
+
+  const step = routeSteps[stepIndex];
+  if (!step.maneuver || !step.maneuver.location) return;
+
+  const stepLatLng = [
+    step.maneuver.location[1],
+    step.maneuver.location[0]
+  ];
+
+  const dist = map.distance(userLatLng, stepLatLng);
+
+  if (dist < 20) {   // 20 meters threshold
+    stepIndex++;
+    updateTurnStep();
+  }
+}
+let lastAnnouncedStep = -1;
+
+function announceUpcomingTurn(userLatLng) {
+  if (!routeSteps.length || stepIndex >= routeSteps.length) return;
+
+  const step = routeSteps[stepIndex];
+  if (!step.maneuver || !step.maneuver.location) return;
+
+  const stepLatLng = [
+    step.maneuver.location[1],
+    step.maneuver.location[0]
+  ];
+
+  const dist = map.distance(userLatLng, stepLatLng);
+
+  // 🔊 Speak when user is close to turn
+  if (dist < 35 && stepIndex !== lastAnnouncedStep) {
+    lastAnnouncedStep = stepIndex;
+
+    let instruction =
+      "In " +
+      Math.round(dist) +
+      " meters, " +
+      step.maneuver.instruction;
+
+    speak(instruction);
+  }
+}
+
+
+/*data*/
+window.campusLocations = [
+
+  // ===== HOSTELS =====
+  { name:"Girls Hostel", category:"hostel", lat:16.355538, lng:81.040466,
+    description:"Girls Hostel" },
+
+  { name:"Girls Hostel Road", category:"road", lat:16.3549179, lng:81.0400439,
+    description:"Road to Girls Hostel" },
+
+  { name:"Boys Hostel", category:"hostel", lat:16.3524494, lng:81.0434443,
+    description:"Polytechnic Boys Hostel" },
+
+  // ===== ACADEMIC BLOCKS =====
+  { name:"PPT Block", category:"academic", lat:16.3543683, lng:81.0418063,
+    description:"PPT Academic Block" },
+
+  { name:"Pharmaceutical Sciences Block", category:"academic", lat:16.3538598, lng:81.0418924,
+    description:"Pharmacy Department" },
+
+  { name:"Mechanical & Civil Block", category:"academic", lat:16.3531410, lng:81.0419755,
+    description:"Mechanical & Civil Engineering" },
+
+  { name:"EEE, AI-ML, MBA Block", category:"academic", lat:16.3531410, lng:81.0419755,
+    description:"EEE, AI-ML & MBA Departments" },
+
+  { name:"IoT Block", category:"academic", lat:16.3514004, lng:81.0422973,
+    description:"IoT Department" },
+
+  { name:"IT Block", category:"academic", lat:16.3515536, lng:81.0426455,
+    description:"Information Technology" },
+
+  { name:"Main Block", category:"academic", lat:16.3509758, lng:81.0426527,
+    description:"Main Administrative Block" },
+
+  { name:"CSE Block", category:"academic", lat:16.3505930, lng:81.0428413,
+    description:"Computer Science Engineering" },
+
+  { name:"ECE Block", category:"academic", lat:16.3505721, lng:81.0425439,
+    description:"Electronics & Communication" },
+
+  // ===== SHEDS =====
+  { name:"Shed C", category:"workshop", lat:16.3528830, lng:81.0421991,
+    description:"Workshop Shed C" },
+
+  { name:"Shed B", category:"workshop", lat:16.3525034, lng:81.0423584,
+    description:"Workshop Shed B" },
+
+  { name:"Shed A", category:"workshop", lat:16.3520202, lng:81.0424406,
+    description:"Workshop Shed A" },
+
+  // ===== SPORTS =====
+  { name:"Main Ground", category:"sports", lat:16.3538859, lng:81.0427228,
+    description:"Main College Ground" },
+
+  { name:"Volleyball Courts", category:"sports", lat:16.3527539, lng:81.0424728,
+    description:"Volleyball Courts" },
+
+  { name:"Kabaddi Courts", category:"sports", lat:16.3523015, lng:81.0425941,
+    description:"Kabaddi Courts" },
+
+  { name:"Basketball Court", category:"sports", lat:16.3498936, lng:81.0429708,
+    description:"Basketball Court" },
+
+  // ===== POLYTECHNIC =====
+  { name:"Gudlavalleru Polytechnic", category:"polytechnic", lat:16.3508248, lng:81.0443068,
+    description:"AANM & VVRSR Polytechnic" },
+
+  { name:"Polytechnic Main Ground", category:"sports", lat:16.3506985, lng:81.0446274,
+    description:"Polytechnic Ground" },
+
+  // ===== SERVICES =====
+  { name:"GEC Xerox Shop", category:"service", lat:16.3524273, lng:81.0429809,
+    description:"Xerox & Stationery" },
+
+  { name:"GEC Canteen", category:"food", lat:16.3516094, lng:81.0433591,
+    description:"College Canteen" },
+
+  { name:"GEC Parking (Girls & Staff)", category:"parking", lat:16.3521843, lng:81.0430892,
+    description:"Parking Area" },
+
+  { name:"GEC Main Gate", category:"gate", lat:16.3499090, lng:81.0435089,
+    description:"Main Entrance Gate" }
+
+];
+
+
+
+/* LOGIN */
+function enterApp(role){
+  document.getElementById("loginPage").style.display = "none";
+  document.getElementById("app").style.display = "block";
+
+  setTimeout(initMap, 200);
+
+  speak(
+    "This is " + selectedCollege.name +
+    ". " + role + " mode activated"
+  );
+}
+
+
+/* MAP */
+function initMap(){
+  const c = selectedCollege || COLLEGES.gec;
+
+  map = L.map("map",{zoomControl:true,preferCanvas:true}).setView(c.center, c.zoom);
+
+  normalLayer = L.tileLayer(
+    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    { maxZoom: 20 }
+  ).addTo(map);
+
+  satelliteLayer = L.tileLayer(
+    "https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
+    { subdomains:["mt0","mt1","mt2","mt3"], maxZoom:20 }
+  );
+drawCollegeBoundary();
+  const campusBoundary=getCampusBoundaryLatLng();
+  if(campusBoundary.length>=3){
+    const bounds=L.latLngBounds(campusBoundary);
+    map.fitBounds(bounds,{paddingTopLeft:[24,110],paddingBottomRight:[85,70],maxZoom:18,animate:false});
+  }
+
+}
+if (window.DeviceOrientationEvent) {
+  window.addEventListener("deviceorientationabsolute", e => {
+    if (!navigationMode) return;
+    if (e.alpha === null) return;
+
+    headingAngle = e.alpha;
+
+    map.getContainer().style.transform =
+      `rotate(${-headingAngle}deg)`;
+  });
+}
+
+function toggleSatellite(){
+  if(!map) return;
+
+  if(isSatellite){
+    map.removeLayer(satelliteLayer);
+    map.addLayer(normalLayer);
+    isSatellite=false;
+    speak("Normal map enabled");
+  } else {
+    map.removeLayer(normalLayer);
+    map.addLayer(satelliteLayer);
+    isSatellite=true;
+    speak("Satellite view enabled");
+  }
+}
+
+/* LOCATION */
+function getMyLocation() {
+
+  if (!navigator.geolocation) {
+    alert("GPS not supported");
+    return;
+  }
+
+  // stop old tracking
+  if (watchId) navigator.geolocation.clearWatch(watchId);
+
+  watchId = navigator.geolocation.watchPosition(
+    position => {
+
+      const latlng = [
+        position.coords.latitude,
+        position.coords.longitude
+      ];
+checkTurnAdvance(latlng);
+announceUpcomingTurn(latlng);
+
+      userLatLng = latlng;
+
+      if (!userMarker) {
+
+        // 🧭 arrow-like marker
+        userMarker = L.marker(latlng, {
+  icon: L.divIcon({
+    className: "user-arrow",
+    html: "➤",
+    iconSize: [24, 24]
+  })
+}).addTo(map);
+
+
+      } else {
+        userMarker.setLatLng(latlng);
+      }
+
+      // 🧭 rotate arrow based on compass direction
+if (position.coords.heading !== null && userMarker) {
+  const angle = position.coords.heading;
+  const el = userMarker.getElement();
+  if (el) {
+    el.style.transform = `rotate(${angle}deg)`;
+  }
+}
+
+      // follow user smoothly
+      map.panTo(latlng, { animate: true });
+
+    },
+    err => {
+      alert("Location error");
+    },
+    {
+      enableHighAccuracy: true,
+      maximumAge: 1000,
+      timeout: 10000
+    }
+  );
+
+  speak("Live navigation started");
+}
+function recenter(){
+  if(userMarker) map.setView(userMarker.getLatLng(),18);
+}
+
+/* ROUTE */
+function drawRoute(start,end){
+lastRouteStart = start;
+lastRouteEnd = end;
+
+  if(routeLine) map.removeLayer(routeLine);
+
+  fetch(`https://router.project-osrm.org/route/v1/${travelMode==="walk"?"foot":travelMode==="bike"?"bike":"driving"}
+/${start[1]},${start[0]};${end[1]},${end[0]}?overview=full&geometries=geojson&steps=true&alternatives=true
+`)
+  .then(r=>r.json())
+.then(data=>{
+   // clear old routes
+allRoutes.forEach(r => map.removeLayer(r));
+allRoutes = [];
+
+let shortestDistance = Infinity;
+
+data.routes.forEach((route, index) => {
+  const coords = route.geometry.coordinates.map(c => [c[1], c[0]]);
+  const distance = route.distance;
+
+  let color = "#9ca3af"; // grey
+
+  if (distance < shortestDistance) {
+    shortestDistance = distance;
+    shortestRoute = route;
+    color = "#2563eb"; // blue
+  }
+
+  const line = L.polyline(coords, {
+    color: color,
+    weight: index === 0 ? 6 : 4,
+    opacity: 0.8
+  }).addTo(map);
+
+  allRoutes.push(line);
+});
+
+let routeColor = "blue";
+
+if (travelMode === "walk") routeColor = "#16a34a";   // green
+if (travelMode === "bike") routeColor = "#2563eb";   // blue
+if (travelMode === "car")  routeColor = "#f97316";   // orange
+
+const mainRoute = shortestRoute || data.routes[0];
+
+let distanceKm = mainRoute.distance / 1000;
+
+map.fitBounds(allRoutes[0].getBounds(), { padding:[60,60] });
+
+
+
+let speedMap = {
+  walk: 4,
+  bike: 15,
+  car: 40
+};
+
+let timeMinutes = (distanceKm / speedMap[travelMode]) * 60;
+
+info.innerText =
+  `Distance: ${distanceKm.toFixed(2)} km | Time: ${Math.round(timeMinutes)} min`;
+
+routeSteps = mainRoute.legs[0].steps;
+stepIndex = 0;
+
+document.getElementById("turnBox").style.display = "block";
+updateTurnStep();
+
+speak("Route started. Start moving", 800);
+
+  });
+}
+
+function updateTurnStep() {
+  if (stepIndex >= routeSteps.length) {
+  document.getElementById("turnBox").innerHTML = "🎉 You have arrived";
+  speak("You have reached your destination");
+  return;
+}
+  const step = routeSteps[stepIndex];
+
+  const text = buildInstruction(step);
+
+  document.getElementById("turnBox").innerHTML = "➡️ " + text;
+
+speak(text, 600);
+
+  highlightStep(step);
+}
+function buildInstruction(step) {
+  if (!step.maneuver) return "Continue straight";
+
+  const type = step.maneuver.type || "";
+  const modifier = step.maneuver.modifier || "";
+  const road = step.name || "";
+
+  let instruction = "";
+
+  if (type === "turn") {
+    instruction = "Turn " + modifier;
+  }
+  else if (type === "roundabout") {
+    instruction = "Enter the roundabout";
+  }
+  else if (type === "merge") {
+    instruction = "Merge " + modifier;
+  }
+  else if (type === "depart") {
+    instruction = "Start moving";
+  }
+  else if (type === "arrive") {
+    instruction = "You have arrived";
+  }
+  else {
+    instruction = "Continue straight";
+  }
+
+  if (road) {
+    instruction += " onto " + road;
+  }
+
+  return instruction;
+}
+
+function highlightStep(step) {
+  if (currentStepLine) {
+    map.removeLayer(currentStepLine);
+  }
+
+  if (!step.geometry) return;
+
+  const coords = step.geometry.coordinates.map(c => [c[1], c[0]]);
+
+  currentStepLine = L.polyline(coords, {
+    color: "#facc15",
+    weight: 8
+  }).addTo(map);
+}
+
+function showDest(loc){
+
+  loadCampusLocations();
+
+  if(destCircle) map.removeLayer(destCircle);
+  if(window.destMarker) map.removeLayer(window.destMarker);
+
+  window.destMarker = L.marker([loc.lat, loc.lng], {
+    icon: L.icon({
+      iconUrl: "https://maps.gstatic.com/mapfiles/ms2/micons/red-dot.png",
+      iconSize: [32,32],
+      iconAnchor: [16,32]
+    })
+  }).addTo(map);
+
+  destCircle = L.circle([loc.lat, loc.lng],{
+    radius: 35,
+    color: "#dc2626",
+    fillColor: "#f87171",
+    fillOpacity: 0.35
+  }).addTo(map);
+
+  if (!userLatLng) {
+    speak("Please enable your location first");
+    map.setView([loc.lat, loc.lng], 18);
+    return;
+  }
+
+  drawRoute(
+    userLatLng,
+    [loc.lat, loc.lng]
+  );
+
+  speak("Navigating to " + loc.name);
+}
+
+
+
+let lastStepSpoken = -1;
+
+function speakNextStep(){
+  if(stepIndex >= routeSteps.length){
+    speak("You have arrived");
+    return;
+  }
+
+  if(stepIndex !== lastStepSpoken){
+    lastStepSpoken = stepIndex;
+    speak(routeSteps[stepIndex].maneuver.instruction);
+    stepIndex++;
+  }
+}
+
+/*--------------------------- VOICE SEARCH */
+
+
+
+function searchPlace(){
+
+  loadCampusLocations(); // 🔁 important
+
+  const q = searchInput.value.toLowerCase().trim();
+  if(!q) return;
+
+  const loc = campusLocations.find(l =>
+    l.name.toLowerCase().includes(q)
+  );
+
+  if(loc){
+    showDest(loc);
+  } else {
+    speak("Location not found in this college");
+  }
+}
+function goCategory(cat){
+
+  loadCampusLocations(); // ensure correct college data
+
+  if (!selectedCollegeId) {
+    alert("Please select a college first");
+    return;
+  }
+
+  if (!userMarker) {
+    speak("Please enable your location first");
+    return;
+  }
+
+  const u = userMarker.getLatLng();
+
+  // 🔍 filter category
+  let matches = campusLocations
+    .filter(l => l.category === cat)
+    .map(l => ({
+      ...l,
+      dist: map.distance(u, [l.lat, l.lng])
+    }))
+    .sort((a,b)=>a.dist-b.dist);
+
+  if (matches.length === 0) {
+    speak("No " + cat + " found in this college");
+    return;
+  }
+
+  // ✅ highlight nearest
+  showNearMeHighlight(matches[0]);
+
+  // ✅ navigate
+  speak("Navigating to nearest " + cat);
+  showDest(matches[0]);
+
+  // ✅ show nearest 3 list
+  showNearestList(matches.slice(0,3));
+}
+function goFromTo(){
+  const f=fromInput.value.toLowerCase().trim();
+  const t=toInput.value.toLowerCase().trim();
+
+  const fromLoc=campusLocations.find(l=>l.name.toLowerCase().includes(f));
+  const toLoc=campusLocations.find(l=>l.name.toLowerCase().includes(t));
+
+  if(fromLoc && toLoc){
+    drawRoute(
+      [fromLoc.lat,fromLoc.lng],
+      [toLoc.lat,toLoc.lng]
+    );
+speak("Showing route from " + fromLoc.name + " to " + toLoc.name);
+  } else {
+    speak("From or To location not found");
+  }
+}
+function setMode(m){
+  travelMode = m;
+  document.querySelectorAll('#modes button').forEach((button, index) => {
+    const modes = ['walk', 'bike', 'car'];
+    button.classList.toggle('active-mode', modes[index] === m);
+  });
+  speak(m + " mode selected");
+
+  // 🔁 redraw route if already navigating
+  if (lastRouteStart && lastRouteEnd) {
+    drawRoute(lastRouteStart, lastRouteEnd);
+  }
+}
+function distanceMeters(a,b){
+  const R=6371000, p1=a[0]*Math.PI/180, p2=b[0]*Math.PI/180;
+  const dp=(b[0]-a[0])*Math.PI/180, dl=(b[1]-a[1])*Math.PI/180;
+  const x=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+  return 2*R*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function getCampusBoundaryLatLng(){
+  const fixed=collegeBoundaries[selectedCollegeId];
+  if(selectedCollegeId==="gec" && fixed) return fixed;
+  const center=(selectedCollege||COLLEGES.gec).center;
+  let pts=(window.campusLocations||[])
+    .filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&distanceMeters(center,[p.lat,p.lng])<1900)
+    .map(p=>[p.lat,p.lng]);
+  if(pts.length<3) return fixed||[];
+  let minLat=Math.min(...pts.map(p=>p[0])),maxLat=Math.max(...pts.map(p=>p[0]));
+  let minLng=Math.min(...pts.map(p=>p[1])),maxLng=Math.max(...pts.map(p=>p[1]));
+  const latPad=Math.max((maxLat-minLat)*.14,0.00032);
+  const lngPad=Math.max((maxLng-minLng)*.14,0.00032);
+  return [[maxLat+latPad,minLng-lngPad],[maxLat+latPad,maxLng+lngPad],[minLat-latPad,maxLng+lngPad],[minLat-latPad,minLng-lngPad]];
+}
+function drawCollegeBoundary() {
+  if (!map || !selectedCollegeId) return;
+  if (collegeBoundaryLayer) map.removeLayer(collegeBoundaryLayer);
+  const boundary=getCampusBoundaryLatLng();
+  if (!boundary || boundary.length<3) return;
+  collegeBoundaryLayer=L.polygon(boundary,{
+    color:"#2563eb",weight:4,opacity:.95,fillColor:"#60a5fa",fillOpacity:.13,
+    dashArray:"10,7",lineCap:"round",lineJoin:"round",className:"campus-boundary"
+  }).addTo(map);
+  collegeBoundaryLayer.bindTooltip((selectedCollege&&selectedCollege.name)||"College Campus",{sticky:true,direction:"top",className:"campus-boundary-tooltip"});
+}
+
+
+
+</script>
+<script>
+  // expose DOM globally for voice.js
+  window.searchInput = document.getElementById("searchInput");
+</script>
+<script src="data.js"></script>
+
+<script src="voice.js"></script>
+
+<script>
+
+function askCampusAI() {
+  loadCampusLocations(); // ensure correct college data
+
+  let q = document.getElementById("chatInput").value.toLowerCase().trim();
+  if (!q) return;
+
+  // 1️⃣ direct place match
+  let found = campusLocations.find(l =>
+    q.includes(l.name.toLowerCase())
+  );
+
+  if (found) {
+    speak("Navigating to " + found.name);
+    showDest(found); // ✅ correct & consistent
+    return;
+  }
+
+  // 2️⃣ canteen
+  if (q.includes("canteen")) {
+    speak("Showing nearest canteen");
+    goCategory("food"); // ✅ correct
+    return;
+  }
+
+  // 3️⃣ library
+  if (q.includes("library")) {
+    speak("Showing nearest library");
+    goCategory("academic"); // ✅ correct
+    return;
+  }
+
+  // 4️⃣ ground
+  if (q.includes("ground")) {
+    speak("Showing nearest ground");
+    goCategory("sports");
+    return;
+  }
+
+  speak("Sorry, I could not understand. Please try again.");
+}
+function askCampusAIFromVoice(spokenText) {
+  loadCampusLocations();
+
+  let q = spokenText.toLowerCase().trim();
+  if (!q) return;
+
+  // 🔹 exact place match
+  let found = campusLocations.find(l =>
+    q.includes(l.name.toLowerCase())
+  );
+
+  if (found) {
+    speak("Navigating to " + found.name);
+    showDest(found);
+    return;
+  }
+
+  // 🔹 category intent
+  if (q.includes("canteen") || q.includes("food")) {
+    speak("Finding nearest canteen");
+    goCategory("food");
+    return;
+  }
+
+  if (q.includes("hostel")) {
+    speak("Finding nearest hostel");
+    goCategory("hostel");
+    return;
+  }
+
+  if (q.includes("ground")) {
+    speak("Finding nearest ground");
+    goCategory("sports");
+    return;
+  }
+
+  if (q.includes("library")) {
+    speak("Finding library");
+    goCategory("academic");
+    return;
+  }
+
+  speak("Sorry, I did not understand. Please try again.");
+}
+
+</script>
+
+<script>
+function toggleHelp() {
+  console.log("Help clicked");
+
+  const dd = document.getElementById("helpDropdown");
+
+  if (dd.style.display === "block") {
+    dd.style.display = "none";
+    return;
+  }
+
+  loadCampusLocations();
+
+  dd.innerHTML = '<option value="">Select a location</option>';
+
+  campusLocations.forEach(loc => {
+    const opt = document.createElement("option");
+    opt.value = loc.name;
+    opt.textContent = loc.name;
+    dd.appendChild(opt);
+  });
+
+  dd.style.display = "block";
+}
+function helpNavigate(name) {
+  if (!name) return;
+
+  const loc = campusLocations.find(
+    l => l.name === name
+  );
+
+  if (loc) {
+    speak("Navigating to " + loc.name);
+    showDest(loc);
+  }
+
+  document.getElementById("helpDropdown").style.display = "none";
+}
+</script>
+<script>
+let nearMeHighlight = null;
+
+function showNearMeHighlight(loc) {
+
+  if (nearMeHighlight) map.removeLayer(nearMeHighlight);
+
+  nearMeHighlight = L.circleMarker(
+    [loc.lat, loc.lng],
+    {
+      radius: 18,
+      color: "#16a34a",
+      fillColor: "#4ade80",
+      fillOpacity: 0.6,
+      weight: 4
+    }
+  ).addTo(map);
+}
+const optionalDirectionBtn = document.getElementById("directionBtn");
+if (optionalDirectionBtn) optionalDirectionBtn.onclick = () => {
+  if (!mainRoute || !currentLocation) {
+    alert("Search a route first");
+    return;
+  }
+
+  navigationMode = !navigationMode;
+
+  if (navigationMode) {
+    // ENABLE DIRECTION MODE
+    allRoutes.forEach(r => map.removeLayer(r));
+
+    mainRoute.setStyle({
+      color: "#0b5cff",
+      weight: 7,
+      opacity: 1
+    });
+
+    map.fitBounds(mainRoute.getBounds(), { padding: [50, 50] });
+
+    document.getElementById("directionBtn").innerText = "⛔ Stop";
+
+    speak("Direction mode activated. Follow the highlighted route");
+
+  } else {
+    // DISABLE DIRECTION MODE
+    mainRoute.setStyle({
+      color: "#ff0000",
+      weight: 5,
+      opacity: 0.8
+    });
+
+    document.getElementById("directionBtn").innerText = "🧭 Direction";
+
+    speak("Direction mode stopped");
+  }
+};
+
+</script>
+
+<script>
+/* ===== REAL WEBGL 3D CAMPUS MODE ===== */
+let map3d = null;
+let map3dReady = false;
+let map3dStyle = "satellite";
+let map3dMarkers = [];
+
+function get3DLocations(){
+  return (window.campusLocations || []).filter(l => {
+    const c = String(l.category || "").toLowerCase();
+    const n = String(l.name || "").toLowerCase();
+    return ["academic","hostel","food","sports","workshop","polytechnic","service","parking"].includes(c) || /block|library|hostel|canteen|ground|college|university|shed|office/.test(n);
+  }).slice(0, 40);
+}
+function metersToLng(m,lat){ return m/(111320*Math.cos(lat*Math.PI/180)); }
+function metersToLat(m){ return m/110540; }
+function footprint(loc,index){
+  const c=String(loc.category||"other").toLowerCase();
+  let w=22,h=15,height=18;
+  if(c==="sports") {w=55;h=34;height=1.2;}
+  else if(c==="hostel") {w=27;h=18;height=28;}
+  else if(c==="food") {w=19;h=13;height=10;}
+  else if(c==="workshop") {w=28;h=14;height=12;}
+  else if(c==="polytechnic") {w=34;h=21;height=24;}
+  else {w=24+(index%3)*4;h=15+(index%2)*3;height=16+(index%4)*4;}
+  const dx=metersToLng(w/2,loc.lat),dy=metersToLat(h/2);
+  return {height,coords:[
+    [loc.lng-dx,loc.lat-dy],[loc.lng+dx,loc.lat-dy],
+    [loc.lng+dx,loc.lat+dy],[loc.lng-dx,loc.lat+dy],[loc.lng-dx,loc.lat-dy]
+  ]};
+}
+function campus3DGeoJSON(){
+  return {type:"FeatureCollection",features:get3DLocations().map((loc,i)=>{
+    const f=footprint(loc,i);
+    return {type:"Feature",properties:{name:loc.name,description:loc.description||"Campus facility",category:loc.category||"other",height:f.height,base:0},geometry:{type:"Polygon",coordinates:[f.coords]}};
+  })};
+}
+function style3D(kind){
+  const satellite = kind === "satellite";
+  return {version:8,sources:{base:{type:"raster",tiles:[satellite
+    ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+    : "https://tile.openstreetmap.org/{z}/{x}/{y}.png"],tileSize:256,attribution:satellite?"Esri World Imagery":"© OpenStreetMap contributors"}},layers:[{id:"base",type:"raster",source:"base",paint:{"raster-saturation":satellite?0.12:0,"raster-contrast":satellite?0.08:0}}]};
+}
+function boundary3DGeoJSON(){
+  const ring=getCampusBoundaryLatLng().map(p=>[p[1],p[0]]);
+  if(ring.length && (ring[0][0]!==ring[ring.length-1][0] || ring[0][1]!==ring[ring.length-1][1])) ring.push([...ring[0]]);
+  return {type:"FeatureCollection",features:ring.length? [{type:"Feature",properties:{name:(selectedCollege&&selectedCollege.name)||"Campus"},geometry:{type:"Polygon",coordinates:[ring]}}]:[]};
+}
+function add3DLayers(){
+  if(!map3d || !map3d.isStyleLoaded()) return;
+  const data=campus3DGeoJSON();
+  const boundaryData=boundary3DGeoJSON();
+  if(map3d.getSource("campus-boundary")) map3d.getSource("campus-boundary").setData(boundaryData);
+  else map3d.addSource("campus-boundary",{type:"geojson",data:boundaryData});
+  if(!map3d.getLayer("campus-boundary-fill")) map3d.addLayer({id:"campus-boundary-fill",type:"fill",source:"campus-boundary",paint:{"fill-color":"#38bdf8","fill-opacity":0.10}});
+  if(!map3d.getLayer("campus-boundary-glow")) map3d.addLayer({id:"campus-boundary-glow",type:"line",source:"campus-boundary",paint:{"line-color":"#e0f2fe","line-width":8,"line-opacity":0.20,"line-blur":4}});
+  if(!map3d.getLayer("campus-boundary-line")) map3d.addLayer({id:"campus-boundary-line",type:"line",source:"campus-boundary",paint:{"line-color":"#38bdf8","line-width":3.5,"line-opacity":0.98,"line-dasharray":[2.2,1.35]}});
+
+  if(map3d.getSource("campus-buildings")) map3d.getSource("campus-buildings").setData(data);
+  else map3d.addSource("campus-buildings",{type:"geojson",data});
+  if(!map3d.getLayer("campus-shadows")) map3d.addLayer({id:"campus-shadows",type:"fill-extrusion",source:"campus-buildings",paint:{"fill-extrusion-color":"#020b16","fill-extrusion-height":["+",["get","height"],1],"fill-extrusion-base":0,"fill-extrusion-opacity":0.30,"fill-extrusion-translate":[6,10],"fill-extrusion-translate-anchor":"viewport"}});
+  if(!map3d.getLayer("campus-3d")) map3d.addLayer({id:"campus-3d",type:"fill-extrusion",source:"campus-buildings",paint:{
+    "fill-extrusion-color":["match",["get","category"],"sports","#22c55e","hostel","#8b5cf6","food","#f59e0b","workshop","#64748b","polytechnic","#06b6d4","service","#14b8a6","parking","#94a3b8","#2563eb"],
+    "fill-extrusion-height":["get","height"],"fill-extrusion-base":["get","base"],"fill-extrusion-opacity":0.91,"fill-extrusion-vertical-gradient":true
+  }});
+
+  map3dMarkers.forEach(m=>m.remove()); map3dMarkers=[];
+  get3DLocations().forEach((loc,i)=>{
+    const f=footprint(loc,i);
+    const el=document.createElement("div"); el.className="campus-3d-label";
+    el.innerHTML='<div class="campus-3d-label-inner"></div>'; el.firstChild.textContent=loc.name;
+    const marker=new maplibregl.Marker({element:el,anchor:"bottom"}).setLngLat([loc.lng,loc.lat]);
+    if(typeof marker.setAltitude==="function") marker.setAltitude(f.height+5);
+    marker.addTo(map3d); map3dMarkers.push(marker);
+  });
+
+  if(!map3d.__campusHandlersAdded){
+    map3d.on("click","campus-3d",e=>{
+      const f=e.features&&e.features[0]; if(!f)return;
+      new maplibregl.Popup({offset:24}).setLngLat(e.lngLat).setHTML('<strong>'+f.properties.name+'</strong><br><small>'+f.properties.description+'</small>').addTo(map3d);
+    });
+    map3d.on("mouseenter","campus-3d",()=>map3d.getCanvas().style.cursor="pointer");
+    map3d.on("mouseleave","campus-3d",()=>map3d.getCanvas().style.cursor="");
+    map3d.__campusHandlersAdded=true;
+  }
+  const badge=document.getElementById("campusNameText"); if(badge) badge.textContent=(selectedCollege&&selectedCollege.name)||"Campus";
+  const status=document.getElementById("real3dStatus"); if(status) status.style.display="none";
+}
+
+function initReal3D(){
+  if(map3d){ sync3DView(); return; }
+  if(typeof maplibregl==="undefined"){ alert("3D engine could not load. Check internet connection."); return; }
+  const c=selectedCollege||COLLEGES.gec;
+  map3d=new maplibregl.Map({container:"real3dMap",style:style3D(map3dStyle),center:[c.center[1],c.center[0]],zoom:Math.max(16,c.zoom||17),pitch:62,bearing:-24,antialias:true,maxPitch:85});
+  map3d.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"bottom-right");
+  map3d.addControl(new maplibregl.ScaleControl({maxWidth:100,unit:"metric"}),"bottom-left");
+  map3d.on("load",()=>{map3dReady=true;add3DLayers();});
+  map3d.on("style.load",()=>{map3dReady=true;add3DLayers();});
+}
+function sync3DView(){
+  if(!map3d||!map) return;
+  const c=map.getCenter();
+  map3d.jumpTo({center:[c.lng,c.lat],zoom:Math.max(16,map.getZoom()),pitch:Number(document.getElementById("tiltRange").value),bearing:Number(document.getElementById("bearingRange").value)});
+  setTimeout(()=>map3d.resize(),0);
+}
+function toggle3DMode(){
+  if(!map) return;
+  is3DMode=!is3DMode;
+  const viewport=document.getElementById("mapViewport"),button=document.getElementById("threeD"),panel=document.getElementById("threeDPanel");
+  viewport.classList.toggle("mode-3d",is3DMode); button.classList.toggle("active-3d",is3DMode); panel.classList.toggle("show",is3DMode);
+  if(is3DMode){initReal3D();setTimeout(sync3DView,120);speak("Real 3D campus view enabled");}
+  else{stopCinematic3D();map.invalidateSize();speak("Accurate navigation map restored");}
+}
+function set3DTilt(v){document.getElementById("tiltValue").textContent=Math.round(v)+"°";if(map3d)map3d.easeTo({pitch:Number(v),duration:350});}
+function set3DBearing(v){document.getElementById("bearingValue").textContent=Math.round(v)+"°";if(map3d)map3d.easeTo({bearing:Number(v),duration:350});}
+function set3DBaseStyle(kind){
+  map3dStyle=kind;
+  document.getElementById("street3DBtn").classList.toggle("active",kind==="street");
+  document.getElementById("satellite3DBtn").classList.toggle("active",kind==="satellite");
+  if(map3d){const state={center:map3d.getCenter(),zoom:map3d.getZoom(),pitch:map3d.getPitch(),bearing:map3d.getBearing()};map3d.setStyle(style3D(kind));map3d.once("style.load",()=>{add3DLayers();map3d.jumpTo(state);});}
+}
+function toggleCinematic3D(){
+  if(cinematic3D){stopCinematic3D();return;} if(!is3DMode)toggle3DMode(); cinematic3D=true;
+  document.getElementById("cinematicBtn").textContent="■ Stop cinematic flyover";
+  const center=map3d?map3d.getCenter():null; if(!center)return;
+  function orbit(){if(!cinematic3D||!map3d)return; const next=map3d.getBearing()+35; map3d.easeTo({bearing:next,pitch:68,zoom:Math.max(17,map3d.getZoom()),duration:5200,easing:t=>t}); cinematicFrame=setTimeout(orbit,5250);}
+  orbit(); speak("Cinematic 3D flyover started");
+}
+function stopCinematic3D(){cinematic3D=false;if(cinematicFrame)clearTimeout(cinematicFrame);cinematicFrame=null;const b=document.getElementById("cinematicBtn");if(b)b.textContent="▶ Start cinematic flyover";}
+const originalToggleSatellite=toggleSatellite;
+toggleSatellite=function(){if(is3DMode){set3DBaseStyle(map3dStyle==="satellite"?"street":"satellite");speak(map3dStyle+" 3D view enabled");return;}originalToggleSatellite();};
+const originalLoadCampusLocations=loadCampusLocations;
+loadCampusLocations=function(){
+  originalLoadCampusLocations();
+  const badge=document.getElementById("campusNameText"); if(badge&&selectedCollege) badge.textContent=selectedCollege.name;
+  if(map){drawCollegeBoundary();const b=getCampusBoundaryLatLng();if(b.length>=3)map.fitBounds(L.latLngBounds(b),{paddingTopLeft:[24,110],paddingBottomRight:[85,70],maxZoom:18});}
+  if(map3d&&map3dReady){const c=selectedCollege||COLLEGES.gec;map3d.jumpTo({center:[c.center[1],c.center[0]],zoom:Math.max(16,c.zoom||17)});add3DLayers();}
+};
+</script>
+
+</body>
+</html>
